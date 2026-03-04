@@ -52,13 +52,14 @@ export async function POST(request: NextRequest) {
   const today = new Date().toISOString().split('T')[0]
 
   // Get expired predictions that haven't been posted yet
-  const expired = await sql(`
+  const expiredResult = await sql.query(`
     SELECT * FROM predictions
     WHERE status = 'pending'
       AND deadline_date <= $1
       AND posted_twitter = false
     LIMIT 3
-  ` as any, [today]) as Prediction[]
+  `, [today])
+  const expired = (expiredResult as any).rows as Prediction[]
 
   const posted: string[] = []
 
@@ -78,10 +79,10 @@ export async function POST(request: NextRequest) {
         })
         const tweet = await client.v2.tweet(twitterText.slice(0, 280))
 
-        await sql(`
+        await sql.query(`
           INSERT INTO social_posts (prediction_id, platform, post_type, content, status, posted_at, platform_post_id)
           VALUES ($1, $2, $3, $4, $5, $6, $7)
-        ` as any, [prediction.id, 'twitter', 'deadline_expired', twitterText, 'posted', new Date().toISOString(), tweet.data.id])
+        `, [prediction.id, 'twitter', 'deadline_expired', twitterText, 'posted', new Date().toISOString(), tweet.data.id])
 
         twitterPosted = true
       } catch (e) { console.error('Twitter failed:', e) }
@@ -105,17 +106,17 @@ export async function POST(request: NextRequest) {
         })
         if (res.ok) {
           const data = await res.json()
-          await sql(`
+          await sql.query(`
             INSERT INTO social_posts (prediction_id, platform, post_type, content, status, posted_at, platform_post_id)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
-          ` as any, [prediction.id, 'linkedin', 'deadline_expired', linkedinText, 'posted', new Date().toISOString(), data.id])
+          `, [prediction.id, 'linkedin', 'deadline_expired', linkedinText, 'posted', new Date().toISOString(), data.id])
 
           linkedinPosted = true
         }
       } catch (e) { console.error('LinkedIn failed:', e) }
 
       // Update prediction status
-      await sql(`
+      await sql.query(`
         UPDATE predictions
         SET status = 'expired',
             posted_twitter = $1,
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
             times_shared = times_shared + 1,
             updated_at = $4
         WHERE id = $5
-      ` as any, [twitterPosted, linkedinPosted, new Date().toISOString(), new Date().toISOString(), prediction.id])
+      `, [twitterPosted, linkedinPosted, new Date().toISOString(), new Date().toISOString(), prediction.id])
 
       posted.push(prediction.id)
       await new Promise((r) => setTimeout(r, 5000))

@@ -24,9 +24,11 @@ export async function GET(request: NextRequest) {
 
     query += ' ORDER BY deadline_date ASC NULLS LAST'
 
-    const data = await sql(query as any, params)
+    const data = params.length > 0
+      ? await sql.query(query, params)
+      : await sql`SELECT * FROM predictions ORDER BY deadline_date ASC NULLS LAST`
 
-    return NextResponse.json(data, {
+    return NextResponse.json((data as any).rows || data, {
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=60' },
     })
   } catch (error) {

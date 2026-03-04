@@ -25,8 +25,10 @@ export async function getPredictions({
 
   query += ' ORDER BY deadline_date ASC NULLS LAST'
 
-  const rows = await sql(query as any, params)
-  return rows as Prediction[]
+  const rows = params.length > 0
+    ? await sql.query(query, params)
+    : await sql`SELECT * FROM predictions ORDER BY deadline_date ASC NULLS LAST`
+  return ((rows as any).rows || rows) as Prediction[]
 }
 
 export async function getStats(): Promise<Stats> {

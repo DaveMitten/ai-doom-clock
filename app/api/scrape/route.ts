@@ -101,11 +101,11 @@ export async function POST(request: NextRequest) {
         const hash = crypto.createHash('md5').update(p.claimant + p.summary).digest('hex')
 
         // Check if prediction already exists
-        const existing = await sql('SELECT id FROM predictions WHERE content_hash = $1' as any, [hash])
-        if (existing.length > 0) continue
+        const existing = await sql.query('SELECT id FROM predictions WHERE content_hash = $1', [hash])
+        if ((existing as any).rows.length > 0) continue
 
         // Insert new prediction
-        await sql(`
+        await sql.query(`
           INSERT INTO predictions (
             claimant, claimant_title, claimant_company, quote, summary,
             prediction_type, deadline_date, deadline_raw, deadline_confidence,
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
           ) VALUES (
             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
           )
-        ` as any, [
+        `, [
           p.claimant, p.claimant_title, p.claimant_company, p.quote, p.summary,
           p.prediction_type, p.deadline_date, p.deadline_raw, p.deadline_confidence,
           article.link, article.source ?? 'Unknown', article.date, 'pending', p.virality_score, hash
@@ -125,10 +125,10 @@ export async function POST(request: NextRequest) {
   }
 
   // Log scrape run
-  await sql(`
+  await sql.query(`
     INSERT INTO scrape_runs (articles_found, predictions_added, status)
     VALUES ($1, $2, $3)
-  ` as any, [articlesFound, predictionsAdded, 'success'])
+  `, [articlesFound, predictionsAdded, 'success'])
 
   return NextResponse.json({ articlesFound: processedUrls.size, predictionsAdded })
 }
