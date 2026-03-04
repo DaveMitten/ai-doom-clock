@@ -1,101 +1,109 @@
-import Image from "next/image";
+import { Suspense } from 'react'
+import { getPredictions, getStats } from '@/lib/queries'
+import { PredictionCard } from '@/components/PredictionCard'
+import { FilterBar } from '@/components/FilterBar'
+import { Ticker } from '@/components/Ticker'
+import type { PredictionStatus, PredictionType } from '@/types'
 
-export default function Home() {
+export const revalidate = 300
+
+interface PageProps {
+  searchParams: { filter?: string }
+}
+
+function parseFilter(filter?: string): { status?: PredictionStatus; type?: PredictionType } {
+  if (!filter) return {}
+  const statuses: PredictionStatus[] = ['pending', 'expired', 'partially_true', 'debunked']
+  const types: PredictionType[] = ['job_loss', 'agi', 'automation', 'other']
+  if (statuses.includes(filter as PredictionStatus)) return { status: filter as PredictionStatus }
+  if (types.includes(filter as PredictionType)) return { type: filter as PredictionType }
+  return {}
+}
+
+function StatBlock({ value, label, colour }: { value: number; label: string; colour?: 'red' | 'amber' | 'green' }) {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+    <div className="bg-zinc-950 p-6">
+      <p className={colour === 'red' ? 'font-display text-6xl text-red-500' : colour === 'amber' ? 'font-display text-6xl text-amber-400' : colour === 'green' ? 'font-display text-6xl text-emerald-400' : 'font-display text-6xl text-zinc-100'}>
+        {value}
+      </p>
+      <p className="mt-1 font-mono text-[9px] tracking-widest uppercase text-zinc-600">{label}</p>
+    </div>
+  )
+}
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+export default async function HomePage({ searchParams }: PageProps) {
+  const filter = parseFilter(searchParams.filter)
+  const [predictions, stats, allPredictions] = await Promise.all([
+    getPredictions(filter),
+    getStats(),
+    getPredictions(),
+  ])
+
+  return (
+    <div className="min-h-screen">
+      <Ticker predictions={allPredictions} />
+
+      <header className="flex items-center justify-between border-b border-zinc-800 px-6 py-4 md:px-10">
+        <div className="font-mono text-xs tracking-widest uppercase text-zinc-500">
+          <span className="text-red-500">AI</span> Doomsday Clock
         </div>
+        <nav className="flex gap-6 font-mono text-[10px] tracking-widest uppercase text-zinc-500">
+          <a href="#predictions" className="transition-colors hover:text-zinc-200">Predictions</a>
+          <a href="#about" className="transition-colors hover:text-zinc-200">About</a>
+          <a href="https://twitter.com/aidoomsdayclock" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-zinc-200">Twitter/X</a>
+        </nav>
+      </header>
+
+      <section className="border-b border-zinc-800 px-6 pb-0 pt-14 md:px-10">
+        <p className="mb-4 font-mono text-[10px] tracking-widest uppercase text-red-500">
+          // Prediction Accountability Tracker — Est. 2026
+        </p>
+        <h1 className="font-display text-[clamp(60px,12vw,160px)] leading-[0.88] tracking-tight text-zinc-100">
+          AI WILL KILL<br />
+          <span className="text-red-500">YOUR JOB.</span><br />
+          <span className="text-zinc-700">EVENTUALLY.</span>
+        </h1>
+        <p className="mt-6 max-w-xl font-sans text-base leading-relaxed text-zinc-400">
+          Tech executives keep predicting AI will replace{' '}
+          <strong className="text-zinc-200">all white-collar jobs</strong> within months. We track every claim,
+          every deadline, every broken promise. <strong className="text-zinc-200">With receipts.</strong>
+        </p>
+        <div className="mt-12 grid grid-cols-2 divide-x divide-y divide-zinc-800 border-t border-zinc-800 md:grid-cols-4">
+          <StatBlock value={stats.total} label="Predictions Tracked" />
+          <StatBlock value={stats.pending} label="Pending (Clock Running)" colour="amber" />
+          <StatBlock value={stats.expired} label="Deadlines Expired ✗" colour="red" />
+          <StatBlock value={stats.debunked} label="Proven Correct" colour="green" />
+        </div>
+      </section>
+
+      <Suspense>
+        <FilterBar />
+      </Suspense>
+
+      <main id="predictions" className="grid grid-cols-1 gap-px bg-zinc-800 md:grid-cols-2 xl:grid-cols-3">
+        {predictions.length === 0
+          ? <div className="col-span-full bg-zinc-950 px-10 py-20 text-center font-mono text-sm text-zinc-600">No predictions found for this filter.</div>
+          : predictions.map((p) => <PredictionCard key={p.id} prediction={p} />)
+        }
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+
+      <footer id="about" className="flex flex-col gap-8 border-t border-zinc-800 px-6 py-12 md:flex-row md:items-end md:justify-between md:px-10">
+        <div>
+          <p className="font-display text-6xl leading-none text-zinc-800">RECEIPTS.<br />ALWAYS.</p>
+          <p className="mt-4 max-w-sm font-mono text-[10px] leading-relaxed text-zinc-600">
+            This tracker exists because accountability matters. Every prediction is sourced from public statements by named executives. We&apos;re not anti-AI — we&apos;re anti-hype without consequence.
+          </p>
+        </div>
+        <div className="font-mono text-[10px] leading-loose text-zinc-600 md:text-right">
+          <p>Updated daily via automated scraper</p>
+          <p>New predictions added weekly</p>
+          <div className="mt-2 flex gap-3 md:justify-end">
+            <a href="https://twitter.com/aidoomsdayclock" className="transition-colors hover:text-zinc-300">Twitter/X</a>
+            <span>·</span>
+            <a href="https://github.com" className="transition-colors hover:text-zinc-300">GitHub</a>
+          </div>
+        </div>
       </footer>
     </div>
-  );
+  )
 }

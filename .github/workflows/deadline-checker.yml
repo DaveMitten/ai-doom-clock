@@ -1,0 +1,17 @@
+name: Daily Deadline Checker
+
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  check-and-post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger deadline check
+        run: |
+          curl -X POST "${{ secrets.SITE_URL }}/api/post" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            --fail-with-body
