@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Bebas_Neue, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
+import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
 const bebasNeue = Bebas_Neue({
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="dark">
       <body className={`${bebasNeue.variable} ${ibmPlexMono.variable} ${ibmPlexSans.variable} font-sans`}>
         {children}
+        <Analytics />
       </body>
     </html>
   )
